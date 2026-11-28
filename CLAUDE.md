@@ -96,7 +96,7 @@ from `lib/_shared.sh` — must be sourced after it.
 Sourced by `validate.sh` (needs `SCRIPT_DIR`, `current_dir`, `check_pass` and the colour constants
 from `lib/_shared.sh`); `test/claude_templates/run.sh` sources it with stubs. Table `CLAUDE_TEMPLATES`
 maps each path under `templates/claude/` (also its path under the project's `.claude/`) to its
-`.validated` key. `install_claude_template` is the `deploy.yml` accepted-diff flow per file; accepted
+`.validated` key. `install_claude_templates` first classifies each file with `claude_template_status` (`missing` / `current` / `differs` / `custom` — custom = exists with no template version comment) and, when interactive and something needs a decision (a missing file, or a differing one whose diff hash isn't already accepted), lists them and asks once; no records `claude-templates-declined: yes` (re-emitted through `CLAUDE_DIFF_ACCEPTED`, and `validate.sh` then skips the config examples too). `install_claude_template` is the `deploy.yml` accepted-diff flow per file; accepted
 `key: hash` lines accumulate in `CLAUDE_DIFF_ACCEPTED`, which `validate.sh` re-emits when it rewrites
 `.validated` (an accepted diff that is not re-emitted is forgotten). Non-interactive = `CI` set (wins) or
 stdin not a TTY; `CLAUDE_TEMPLATES_ASSUME_TTY=1` is a test-only hook (`read -p` prints no prompt off a

@@ -169,8 +169,10 @@ YAML
     fi
 
     # --- Check: agents / promote config (warn about missing paths; add commented examples when absent) ---
-    check_claude_config_paths
-    add_claude_config_examples
+    if ! claude_templates_declined; then
+        check_claude_config_paths
+        add_claude_config_examples
+    fi
 fi
 
 # --- Check: .ruby-version exists; create with default if missing ---

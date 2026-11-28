@@ -459,12 +459,21 @@ ordinary committed files (not symlinks), so fresh clones, CI and cloud sessions 
 | `.claude/agents/page-dates.md` | agent | Bumps a page's "last updated" date only when that page's visible text changed (quotes the changed line as evidence; typo-only fixes, CSS, layouts, `Rules`, `nanoc.yaml`, scripts and the submodule pointer never count). Never commits |
 | `.claude/skills/promote/SKILL.md` | skill (`/promote staging\|release`) | Preflight, content review, local merge, build checks in an isolated copy, release gates, shows the plan, explicit yes, push. Never force-pushes, never resolves conflicts, never creates tags (CI does) |
 
-Per file: missing is copied (`copied from template (page-dates@1)`); identical is `up to date`;
-different shows the diff and asks `Overwrite … with template? [y/N]`. Answering no records a hash
+In an interactive run `validate.sh` first detects what is already in `.claude/` and lists it — not
+present (will be added), up to date, differs from the template, or **not from a template** (your own
+hand-written version, recognised by the missing version comment) — then asks
+`Install / update these from the templates? [y/N]`. Answering no installs nothing and is recorded in
+`.validated` (`claude-templates-declined: yes`), so you aren't asked again (and no `agents:`/`promote:`
+examples are added); delete that line to be asked again. No prompt appears when everything is already
+up to date or a differing file's diff was accepted earlier.
+
+Per file after a yes: missing is copied (`copied from template (page-dates@1)`); identical is `up to date`;
+an existing file that differs shows the diff and asks `Overwrite … with template? [y/N]` — for a file
+that isn't from a template the prompt says overwriting replaces your own version. Answering no records a hash
 of the diff in `.validated` under a per-file key (`agent-copy-reviewer-diff-ok`,
 `agent-page-dates-diff-ok`, `skill-promote-diff-ok`) and the question is not asked again until the
-diff changes. In a non-interactive run (`CI` set, or no TTY) a difference is a warning and nothing
-is prompted or changed. Each template carries a version comment (`<!-- template: page-dates@1 -->`,
+diff changes. In a non-interactive run (`CI` set, or no TTY) there is no install prompt: missing files are copied and a
+difference is a warning, with nothing prompted or changed. Each template carries a version comment (`<!-- template: page-dates@1 -->`,
 the first line after the front matter), so a diff shows which version a project is on. An improved
 template only reaches a project when it re-runs `validate.sh` and accepts the diff.
 

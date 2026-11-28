@@ -16,7 +16,8 @@ CLAUDE_TEMPLATES=(
     "skills/promote/SKILL.md|skill-promote-diff-ok"
 )
 CLAUDE_TEMPLATES_CHANGED=false   # true once a file was newly copied or overwritten
-CLAUDE_DIFF_ACCEPTED=""          # "key: hash" lines for validate.sh to write to .validated
+CLAUDE_DIFF_ACCEPTED=""          # "key: value" lines (accepted diffs, declined install) for validate.sh to write to .validated
+CLAUDE_DECLINED_KEY="claude-templates-declined"
 
 # CLAUDE_TEMPLATES_ASSUME_TTY=1 is a test hook: treat stdin as interactive even when piped.
 function claude_noninteractive() {
@@ -31,6 +32,23 @@ function claude_template_version() {
 
 function claude_diff_hash() {
     diff -u "$1" "$2" | { if command -v sha256sum &>/dev/null; then sha256sum; else shasum -a 256; fi; } | awk '{print $1}'
+}
+
+# Status of the project's copy of a template: missing | current | differs | custom.
+# custom = the file exists but carries no template version comment, i.e. the project's own hand-written
+# agent/skill (or one from before templates existed) — overwriting it replaces the project's work.
+function claude_template_status() {
+    local src="$SCRIPT_DIR/templates/claude/$1" dest="$current_dir/.claude/$1"
+    if [[ ! -f "$dest" ]]; then echo missing
+    elif diff -q "$dest" "$src" &>/dev/null; then echo current
+    elif [[ -z "$(claude_template_version "$dest")" ]]; then echo custom
+    else echo differs
+    fi
+}
+
+# True if the user declined installing earlier (recorded in .validated). Delete the line to be asked again.
+function claude_templates_declined() {
+    [[ "$(sed -n "s/^${CLAUDE_DECLINED_KEY}: //p" "$current_dir/.validated" 2>/dev/null)" == "yes" ]]
 }
 
 # install_claude_template <rel path> <.validated key>
@@ -59,6 +77,7 @@ function install_claude_template() {
         else
             echo ""
             echo -e "${YELLOW}${label} differs from template (project: ${have:-no version}, template: ${version:-unversioned}):${NC}"
+            [[ -z "$have" ]] && echo -e "${YELLOW}This file was not installed from a template — overwriting replaces your own version.${NC}"
             echo ""
             diff --color=always -u "$dest" "$src" 2>/dev/null || diff -u "$dest" "$src"
             echo ""
@@ -81,16 +100,61 @@ function claude_promote_disabled() {
 }
 
 function install_claude_templates() {
-    local entry rel key
+    local entry rel key st action=false
+    local -a todo=()
+
+    if claude_templates_declined; then
+        check_pass "Claude agents/skill: install declined earlier — skipping (remove '${CLAUDE_DECLINED_KEY}' from .validated to be asked again)"
+        CLAUDE_DIFF_ACCEPTED+="${CLAUDE_DECLINED_KEY}: yes"$'\n'
+        return 0
+    fi
+
+    # Detect what is already in the project.
     for entry in "${CLAUDE_TEMPLATES[@]}"; do
         rel="${entry%%|*}"
-        key="${entry##*|}"
-        if [[ "$rel" == skills/promote/* ]] && claude_promote_disabled; then
-            check_pass "nanoc.yaml: promote: false — skipping .claude/$rel"
-            continue
+        [[ "$rel" == skills/promote/* ]] && claude_promote_disabled && continue
+        todo+=("$entry")
+        st=$(claude_template_status "$rel")
+        case "$st" in
+            missing) action=true ;;
+            differs|custom)
+                # a diff accepted earlier needs no new decision
+                [[ "$(sed -n "s/^${entry##*|}: //p" "$current_dir/.validated" 2>/dev/null)" == \
+                   "$(claude_diff_hash "$current_dir/.claude/$rel" "$SCRIPT_DIR/templates/claude/$rel")" ]] || action=true ;;
+        esac
+    done
+
+    # Ask before installing anything, unless there is nothing to do or the run is non-interactive.
+    if [[ "$action" == true ]] && ! claude_noninteractive; then
+        local answer
+        echo ""
+        echo -e "${YELLOW}Claude Code agents and skill${NC} (generic templates, configured from nanoc.yaml):"
+        for entry in "${todo[@]}"; do
+            rel="${entry%%|*}"
+            case "$(claude_template_status "$rel")" in
+                missing) echo "  .claude/$rel — not present, will be added" ;;
+                current) echo "  .claude/$rel — already up to date" ;;
+                differs) echo "  .claude/$rel — exists, differs from template ($(claude_template_version "$current_dir/.claude/$rel")) — you will be asked before overwriting" ;;
+                custom)  echo "  .claude/$rel — exists, NOT from a template (your own version) — you will be asked before overwriting" ;;
+            esac
+        done
+        echo ""
+        read -rp "Install / update these from the templates? [y/N] " answer
+        if [[ ! "$answer" =~ ^[Yy]$ ]]; then
+            CLAUDE_DIFF_ACCEPTED+="${CLAUDE_DECLINED_KEY}: yes"$'\n'
+            check_pass "Claude agents/skill: not installed (declined)"
+            return 0
         fi
+    fi
+
+    for entry in "${todo[@]}"; do
+        rel="${entry%%|*}"
+        key="${entry##*|}"
         install_claude_template "$rel" "$key"
     done
+    if claude_promote_disabled; then
+        check_pass "nanoc.yaml: promote: false — skipping .claude/skills/promote/SKILL.md"
+    fi
     if [[ "$CLAUDE_TEMPLATES_CHANGED" == true ]]; then
         echo -e "${WARN} New or updated Claude agents/skills are only discovered by a NEW Claude Code session — start one (or restart) before using them"
     fi
