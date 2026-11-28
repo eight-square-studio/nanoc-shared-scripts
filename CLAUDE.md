@@ -28,7 +28,7 @@ deploy.sh          # S3 sync, CloudFront invalidation, release tagging
 run.sh             # Watch + serve (default), one-off compile (--no-watch)
 code-server.sh     # Standalone: run code-server with TLS certs (does not source lib/_shared.sh)
 coder.sh           # Standalone: run `coder server` with TLS certs (does not source lib/_shared.sh)
-setup.sh           # Environment setup only (initiate()) — no compile/deploy
+setup.sh           # Environment setup (initiate()), then runs validate.sh (--no-validate skips) — no compile/deploy
 fix-content-type.sh # Fix S3 Content-Type for deployed keys (uses lib/deploy_helpers.sh)
 validate.sh        # One-time setup check; writes .validated and creates symlinks
 check-layouts.sh   # Visual regression screenshot comparison (current branch vs release)
