@@ -122,7 +122,7 @@ bash ./nanoc-shared-scripts/setup.sh
 
 After the environment is ready it runs `validate.sh` (symlinks, templates, `nanoc.yaml` checks), so
 a fresh checkout needs only this one command. If validate fails — for example no AWS credentials on
-this machine — setup says so and exits `1`. `--no-validate` skips that step.
+this machine — setup says so and exits `1`. `--no-validate` skips that step, and it is always skipped when `CI` is set.
 
 ### fix-content-type.sh — fix S3 Content-Type
 

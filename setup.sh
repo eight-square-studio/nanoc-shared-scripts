@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 # Set up the development environment — install rbenv, Ruby, and bundle dependencies,
-# then run validate.sh (symlinks, templates, config checks). Pass --no-validate to skip that.
+# then run validate.sh (symlinks, templates, config checks). Pass --no-validate to skip that; CI never validates.
 
 # Resolve symlinks to find the real script directory
 _s="${BASH_SOURCE[0]}"
@@ -26,7 +26,7 @@ fi
 initiate
 echo -e "${PASS} Setup complete"
 
-if [[ "$RUN_VALIDATE" -eq 1 ]]; then
+if [[ "$RUN_VALIDATE" -eq 1 && -z "${CI:-}" ]]; then
     echo ""
     echo "Running validate.sh..."
     if ! bash "$SHARED_SCRIPTS_DIR/validate.sh"; then
